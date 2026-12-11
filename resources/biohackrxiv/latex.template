@@ -354,6 +354,50 @@ $if(graphics)$
 % using explicit options in \includegraphics[width, height, ...]{}
 \setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
 $endif$
+
+% --- Full-width tables and figures -------------------------------------------
+% The text block leaves the left margin free for the margin note. Wrapping a
+% markdown table or figure in \begin{fullwidth} ... \end{fullwidth} (as raw
+% ```{=latex} blocks) lets it also use that margin, so it spans the page:
+%  - tables (pandoc longtables, which break across pages): shift the table
+%    left with \LTleft and widen \columnwidth, which pandoc's column widths
+%    are relative to;
+%  - figures (floats): typeset the float's content in a wider box and move
+%    that box left into the margin.
+\makeatletter
+\newdimen\fullwidth@extra
+\newbox\fullwidth@box
+\newenvironment{fullwidth}{%
+  \fullwidth@extra=\dimexpr\marginparwidth+\marginparsep\relax
+  \ifdefined\LTleft
+    \setlength{\LTleft}{-\fullwidth@extra}%
+    \setlength{\LTright}{0pt}%
+  \fi
+  % the caption package indents longtable captions by -\LTleft, to keep
+  % them in the text block; here they should span the wide table instead
+  \ifdefined\caption@LT@make
+    \def\caption@LT@make##1{%
+      \noalign{\caption@LT@config}%
+      \expandafter\LT@mcol\expandafter\LT@cols\expandafter{\caption@LTfmt}{%
+        \hb@xt@\z@{\parbox[t]\linewidth{##1}\hss}}}%
+  \fi
+  \let\fullwidth@figure\figure
+  \def\figure{\@ifnextchar[\fullwidth@xfigure{\fullwidth@xfigure[\fps@figure]}}%
+  \def\fullwidth@xfigure[##1]{%
+    \fullwidth@figure[##1]%
+    % only now take \endfigure: the float package sets it when the float
+    % starts (for [H], which this template uses for all figures)
+    \let\fullwidth@endfigure\endfigure
+    \let\endfigure\fullwidth@wideendfigure
+    \setbox\fullwidth@box\vbox\bgroup
+      \hsize\columnwidth \linewidth\columnwidth}%
+  \def\fullwidth@wideendfigure{\par\egroup
+    \moveleft\fullwidth@extra\box\fullwidth@box
+    \fullwidth@endfigure}%
+  \setlength{\columnwidth}{\dimexpr\textwidth+\fullwidth@extra\relax}%
+  \setlength{\linewidth}{\columnwidth}%
+}{}
+\makeatother
 $if(links-as-notes)$
 % Make links footnotes instead of hotlinks:
 \renewcommand{\href}[2]{#2\footnote{\url{#1}}}
